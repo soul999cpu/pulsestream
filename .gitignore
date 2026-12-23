@@ -1,0 +1,16 @@
+# Java build output
+*.class
+/bin/
+/out/
+/target/
+/build/
+
+# Local editor settings
+/.vscode/
+/.idea/
+*.iml
+
+# Local configuration
+.env
+.env.*
+!.env.example
