@@ -1,3 +1,5 @@
+package io.github.soul999cpu.pulsestream;
+
 import java.util.HashMap;
 import java.util.Map;
 

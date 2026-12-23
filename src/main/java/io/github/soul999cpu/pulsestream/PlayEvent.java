@@ -1,3 +1,5 @@
+package io.github.soul999cpu.pulsestream;
+
 public record PlayEvent(String songName, String playId, String listenerId) {
     public PlayEvent {
         requireText("songName", songName);

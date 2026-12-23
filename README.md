@@ -4,16 +4,23 @@ PulseStream is a Java prototype that counts plays and unique listeners for each 
 
 ## Run the demo
 
-Use JDK 17 or newer with `javac` and `java` on your path. The demo uses only the Java standard library.
+Install JDK 17 or newer. The Maven Wrapper downloads Maven and the build dependencies on the first run. Run the commands from the repository root.
 
-Run both commands from the repository root.
+**Windows PowerShell**
 
-```sh
-javac PlayEvent.java SongCounter.java PulseStream.java
-java PulseStream
+```powershell
+.\mvnw.cmd clean package
+java -jar target/pulsestream.jar
 ```
 
-You can also open [PulseStream.java](PulseStream.java) in VS Code and select **Run** above `main`.
+**macOS and Linux**
+
+```sh
+./mvnw clean package
+java -jar target/pulsestream.jar
+```
+
+In VS Code, open the folder containing [pom.xml](pom.xml), then select **Run** above `main` in [PulseStream.java](src/main/java/io/github/soul999cpu/pulsestream/PulseStream.java).
 
 The demo delivers eight messages for seven distinct plays. The output lists the following totals in any order.
 
@@ -25,7 +32,7 @@ The demo delivers eight messages for seven distinct plays. The output lists the 
 
 ## Play events and retries
 
-[PlayEvent](PlayEvent.java) is an immutable Java record. It groups the song title, play ID and listener ID in one message.
+[PlayEvent](src/main/java/io/github/soul999cpu/pulsestream/PlayEvent.java) is an immutable Java record. It groups the song title, play ID and listener ID in one message.
 
 ```java
 PulseStream stream = new PulseStream();
@@ -51,9 +58,9 @@ Within a song, the first delivery binds a play ID to a listener. If another mess
 
 ## How it works
 
-[PulseStream](PulseStream.java) uses a `HashMap` to look up a counter by song title. The first play creates a counter. Later events for that title reuse it, even when plays for other songs arrive in between.
+[PulseStream](src/main/java/io/github/soul999cpu/pulsestream/PulseStream.java) uses a `HashMap` to look up a counter by song title. The first play creates a counter. Later events for that title reuse it, even when plays for other songs arrive in between.
 
-[SongCounter](SongCounter.java) maps each play ID to its original listener with `putIfAbsent`. The map size gives the play count. A `HashSet` holds distinct listener IDs, so a repeat play from an existing listener increases only the play count.
+[SongCounter](src/main/java/io/github/soul999cpu/pulsestream/SongCounter.java) maps each play ID to its original listener with `putIfAbsent`. The map size gives the play count. A `HashSet` holds distinct listener IDs, so a repeat play from an existing listener increases only the play count.
 
 ## Design trade-offs
 
