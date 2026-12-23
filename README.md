@@ -4,18 +4,18 @@ PulseStream is a Java prototype that counts plays and unique listeners for each 
 
 ## Run the demo
 
-Use a JDK with `javac` and `java` on your path. The demo was tested with OpenJDK 21 and uses only the Java standard library.
+Use JDK 17 or newer with `javac` and `java` on your path. The demo uses only the Java standard library.
 
 Run both commands from the repository root.
 
 ```sh
-javac SongCounter.java PulseStream.java
+javac PlayEvent.java SongCounter.java PulseStream.java
 java PulseStream
 ```
 
 You can also open [PulseStream.java](PulseStream.java) in VS Code and select **Run** above `main`.
 
-The demo processes seven events. The output lists the following totals in any order.
+The demo delivers eight messages for seven distinct plays. The output lists the following totals in any order.
 
 | Song | Plays | Unique listeners |
 | --- | ---: | ---: |
@@ -23,17 +23,24 @@ The demo processes seven events. The output lists the following totals in any or
 | Sunrise | 1 | 1 |
 | Waves | 2 | 1 |
 
-## Reproduce a retry
+## Play events and retries
 
-Alex plays *Waves* twice in the demo, with IDs `e6` and `e7`. Try each row below as a separate experiment. Insert one call immediately before `stream.printAllStats();` in `PulseStream.main`, then recompile and run.
+[PlayEvent](PlayEvent.java) is an immutable Java record. It groups the song title, play ID and listener ID in one message.
 
-| Added event | What happened | Waves plays | Waves listeners |
+```java
+PlayEvent event = new PlayEvent("Waves", "e7", "alex");
+stream.processPlay(event);
+```
+
+Alex plays *Waves* twice, with IDs `e6` and `e7`. The demo delivers `e7` a second time to simulate a retry. To compare a retry with a new play, replace the final call under the retry comment with one of these calls, then recompile and run.
+
+| Final call | What happened | Waves plays | Waves listeners |
 | --- | --- | ---: | ---: |
-| `stream.processPlay("Waves", "e7", "alex");` | The app retries Alex's second play | 2 | 1 |
+| `stream.processPlay(event7);` | The app retries Alex's second play | 2 | 1 |
 | `stream.processPlay("Waves", "e8", "alex");` | Alex plays the song again | 3 | 1 |
 | `stream.processPlay("Waves", "e8", "maya");` | Maya plays the song for the first time | 3 | 2 |
 
-In the first case, eight messages describe seven distinct plays. In the other two cases, the new play ID brings the total to eight. Remove the extra call to restore the original demo.
+The first case demonstrates idempotency within one run. Replaying the same event leaves both counts unchanged.
 
 ## How it works
 

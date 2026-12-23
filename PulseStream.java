@@ -4,6 +4,10 @@ import java.util.Map;
 public class PulseStream {
     private final Map<String, SongCounter> songs = new HashMap<>();
 
+    public void processPlay(PlayEvent event) {
+        processPlay(event.songName(), event.playId(), event.listenerId());
+    }
+
     public void processPlay(String songName, String playId, String listenerId) {
         SongCounter counter = songs.get(songName);
 
@@ -24,15 +28,24 @@ public class PulseStream {
     public static void main(String[] args) {
         PulseStream stream = new PulseStream();
 
-        stream.processPlay("Midnight", "e1", "maya");
-        stream.processPlay("Midnight", "e2", "maya");
-        stream.processPlay("Midnight", "e3", "maya");
-        stream.processPlay("Midnight", "e4", "chris");
+        PlayEvent event1 = new PlayEvent("Midnight", "e1", "maya");
+        PlayEvent event2 = new PlayEvent("Midnight", "e2", "maya");
+        PlayEvent event3 = new PlayEvent("Midnight", "e3", "maya");
+        PlayEvent event4 = new PlayEvent("Midnight", "e4", "chris");
+        PlayEvent event5 = new PlayEvent("Sunrise", "e5", "maya");
+        PlayEvent event6 = new PlayEvent("Waves", "e6", "alex");
+        PlayEvent event7 = new PlayEvent("Waves", "e7", "alex");
 
-        stream.processPlay("Sunrise", "e5", "maya");
+        stream.processPlay(event1);
+        stream.processPlay(event2);
+        stream.processPlay(event3);
+        stream.processPlay(event4);
+        stream.processPlay(event5);
+        stream.processPlay(event6);
+        stream.processPlay(event7);
 
-        stream.processPlay("Waves", "e6", "alex");
-        stream.processPlay("Waves", "e7", "alex");
+        // Simulate a network retry.
+        stream.processPlay(event7);
 
         stream.printAllStats();
     }
