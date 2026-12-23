@@ -2,6 +2,7 @@ package io.github.soul999cpu.pulsestream;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 public class PulseStream {
     private final Map<String, SongCounter> songs = new HashMap<>();
@@ -17,6 +18,11 @@ public class PulseStream {
 
     public void processPlay(String songName, String playId, String listenerId) {
         processPlay(new PlayEvent(songName, playId, listenerId));
+    }
+
+    public Optional<SongStats> statsFor(String songName) {
+        PlayEvent.requireText("songName", songName);
+        return Optional.ofNullable(songs.get(songName)).map(SongCounter::stats);
     }
 
     public void printAllStats() {

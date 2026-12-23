@@ -9,14 +9,14 @@ Install JDK 17 or newer. The Maven Wrapper downloads Maven and the build depende
 **Windows PowerShell**
 
 ```powershell
-.\mvnw.cmd clean package
+.\mvnw.cmd clean verify
 java -jar target/pulsestream.jar
 ```
 
 **macOS and Linux**
 
 ```sh
-./mvnw clean package
+./mvnw clean verify
 java -jar target/pulsestream.jar
 ```
 
@@ -29,6 +29,15 @@ The demo delivers eight messages for seven distinct plays. The output lists the 
 | Midnight | 4 | 2 |
 | Sunrise | 1 | 1 |
 | Waves | 2 | 1 |
+
+## Run the tests
+
+The `clean verify` command builds the JAR and runs the JUnit 5 suite. During development, run just the tests with `.\mvnw.cmd test` in PowerShell or `./mvnw test` on macOS and Linux.
+
+- [PlayEventTest](src/test/java/io/github/soul999cpu/pulsestream/PlayEventTest.java) checks each field with null, empty and whitespace-only values.
+- [PulseStreamTest](src/test/java/io/github/soul999cpu/pulsestream/PulseStreamTest.java) checks retries, repeat plays, independent song counts and recovery after rejected input.
+
+The tests read counts through `statsFor(songName)`. It returns an immutable [SongStats](src/main/java/io/github/soul999cpu/pulsestream/SongStats.java) snapshot for a known song and an empty `Optional` for an unseen one.
 
 ## Play events and retries
 

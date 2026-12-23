@@ -32,10 +32,15 @@ public class SongCounter {
         }
     }
 
+    SongStats stats() {
+        return new SongStats(listenerByPlayId.size(), listenerIds.size());
+    }
+
     public void printStats() {
+        SongStats current = stats();
         System.out.println("Song: " + songName);
-        System.out.println("Total plays: " + listenerByPlayId.size());
-        System.out.println("Unique listeners: " + listenerIds.size());
+        System.out.println("Total plays: " + current.totalPlays());
+        System.out.println("Unique listeners: " + current.uniqueListeners());
         System.out.println();
     }
 
