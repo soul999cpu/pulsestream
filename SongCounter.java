@@ -1,23 +1,38 @@
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 public class SongCounter {
     private final String songName;
-    private final Set<String> playIds = new HashSet<>();
+    private final Map<String, String> listenerByPlayId = new HashMap<>();
     private final Set<String> listenerIds = new HashSet<>();
 
     public SongCounter(String songName) {
+        PlayEvent.requireText("songName", songName);
         this.songName = songName;
     }
 
     void recordPlay(String playId, String listenerId) {
-        playIds.add(playId);
-        listenerIds.add(listenerId);
+        recordPlay(new PlayEvent(songName, playId, listenerId));
+    }
+
+    void recordPlay(PlayEvent event) {
+        if (!songName.equals(event.songName())) {
+            throw new IllegalArgumentException("The play belongs to a different song");
+        }
+
+        String originalListener = listenerByPlayId.putIfAbsent(event.playId(), event.listenerId());
+        if (originalListener == null) {
+            listenerIds.add(event.listenerId());
+        } else if (!originalListener.equals(event.listenerId())) {
+            throw new IllegalArgumentException("This playId already belongs to another listener for this song");
+        }
     }
 
     public void printStats() {
         System.out.println("Song: " + songName);
-        System.out.println("Total plays: " + playIds.size());
+        System.out.println("Total plays: " + listenerByPlayId.size());
         System.out.println("Unique listeners: " + listenerIds.size());
         System.out.println();
     }

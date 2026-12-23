@@ -28,6 +28,7 @@ The demo delivers eight messages for seven distinct plays. The output lists the 
 [PlayEvent](PlayEvent.java) is an immutable Java record. It groups the song title, play ID and listener ID in one message.
 
 ```java
+PulseStream stream = new PulseStream();
 PlayEvent event = new PlayEvent("Waves", "e7", "alex");
 stream.processPlay(event);
 ```
@@ -42,14 +43,20 @@ Alex plays *Waves* twice, with IDs `e6` and `e7`. The demo delivers `e7` a secon
 
 The first case demonstrates idempotency within one run. Replaying the same event leaves both counts unchanged.
 
+## Validation
+
+Both forms of `processPlay` validate the event before creating a song counter. A missing event or a null, empty or whitespace-only field raises `IllegalArgumentException`. Valid titles and IDs are case-sensitive.
+
+Within a song, the first delivery binds a play ID to a listener. If another message pairs `Waves` and `e7` with `maya` after Alex's play, PulseStream rejects the conflict with `IllegalArgumentException`. The original play remains associated with Alex and both counts stay intact. A caller can catch the exception and continue with the next event.
+
 ## How it works
 
 [PulseStream](PulseStream.java) uses a `HashMap` to look up a counter by song title. The first play creates a counter. Later events for that title reuse it, even when plays for other songs arrive in between.
 
-[SongCounter](SongCounter.java) keeps two `HashSet` collections per song. The number of distinct play IDs gives the play count. The number of distinct listener IDs gives the audience size. Each incoming event updates both sets, so reporting totals requires no scan of earlier events.
+[SongCounter](SongCounter.java) maps each play ID to its original listener with `putIfAbsent`. The map size gives the play count. A `HashSet` holds distinct listener IDs, so a repeat play from an existing listener increases only the play count.
 
 ## Design trade-offs
 
-- **Identity.** The demo assumes each retry preserves the song, play ID and listener ID. Two tracks with the same title share a counter. A stable track ID would distinguish them.
+- **Identity.** Play IDs are scoped to a song title. Two tracks with the same title share a counter. A stable track ID would distinguish them.
 - **Memory.** Exact counts require keeping every distinct play ID and listener ID for each song. Memory use grows with the number of distinct IDs.
 - **Recovery.** One Java process handles the sample events in memory. Restarting the demo rebuilds the counts from the sample input. A live service would need a way to recover its state after a restart.
