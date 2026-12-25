@@ -1,87 +1,115 @@
 # PulseStream
 
-PulseStream is a Java prototype that counts plays and unique listeners for each song as play events arrive. If a music app retries a message, the same play can arrive twice. PulseStream counts it once. When the listener plays the song again, a new play ID increases the play count.
+[![Verify PulseStream](https://github.com/soul999cpu/pulsestream/actions/workflows/verify.yml/badge.svg)](https://github.com/soul999cpu/pulsestream/actions/workflows/verify.yml)
 
-## Run the demo
+PulseStream counts song plays and unique listeners, even when a client sends the same play more than once. It uses **Java 17, Spring Boot, Kafka, PostgreSQL and Redis**. The browser demo lets you send a play, retry the original message and compare the counts.
 
-Install JDK 17 or newer. The Maven Wrapper downloads Maven and the build dependencies on the first run. Run the commands from the repository root.
+In a [local benchmark](docs/benchmark.md), 1,100 deliveries produced exactly **1,000 plays and 100 listeners**. The test measures both the time to accept the messages and the time to see the correct totals.
+
+![PulseStream showing two plays and two listeners after four deliveries, including two retries](docs/play-lab.jpg)
+
+## Try it locally
+
+Choose one mode at a time. Both serve the same page at [http://localhost:8080](http://localhost:8080).
+
+### Full stack with Docker Compose
+
+From the repository root, run the following command with Docker Desktop or Docker Engine and Compose v2 or later.
+
+```sh
+docker compose up --build -d --wait
+```
+
+Open the page and look for **Kafka stack**. Select **Alex**, click **Send play**, then **Retry last**. Select **Maya** and click **Send play**. In a fresh database you should see two plays and two listeners after three queued messages. Each retry reuses both the original ID and listener, even if you change the selection.
+
+`docker compose logs -f app` shows the service logs. Use `docker compose down` to stop the stack. Named volumes preserve the database, Kafka records and consumer offsets across restarts.
+
+### In-memory demo with Java
+
+Use a JDK 17 or newer. The Maven Wrapper downloads Maven and dependencies on its first run. On Linux or macOS, install `unzip` so the wrapper can verify the pinned ZIP.
 
 **Windows PowerShell**
 
 ```powershell
 .\mvnw.cmd clean verify
-java -jar target/pulsestream.jar
+java -jar target/pulsestream.jar --serve
 ```
 
 **macOS and Linux**
 
 ```sh
 ./mvnw clean verify
-java -jar target/pulsestream.jar
+java -jar target/pulsestream.jar --serve
 ```
 
-In VS Code, open the folder containing [pom.xml](pom.xml), then select **Run** above `main` in [PulseStream.java](src/main/java/io/github/soul999cpu/pulsestream/PulseStream.java).
+**Session demo** shows **Counted** or **Duplicate** immediately. Each browser session has its own in-memory counters, a limit of 500 submissions and a 15-minute idle timeout. Restarting the app clears them. The demo sends sample events without playing audio.
 
-The demo delivers eight messages for seven distinct plays. The output lists the following totals in any order.
+Run `java -jar target/pulsestream.jar` without `--serve` for the [original command-line walkthrough](docs/counter.md). That example covers Java records, maps, sets and the difference between a retry and a repeat listen.
 
-| Song | Plays | Unique listeners |
-| --- | ---: | ---: |
-| Midnight | 4 | 2 |
-| Sunrise | 1 | 1 |
-| Waves | 2 | 1 |
+## How a play becomes a count
 
-## Try the HTTP API
-
-Run `java -jar target/pulsestream.jar --serve` to start Spring Boot on port 8080. The default demo stores up to 500 deliveries per browser session, which expires after 15 minutes of inactivity. Use the same session cookie when reading statistics.
-
-```sh
-curl -c cookies.txt -H "Content-Type: application/json" -d '{"songName":"Waves","playId":"e7","listenerId":"alex"}' http://localhost:8080/api/plays
-curl -b cookies.txt "http://localhost:8080/api/stats?songName=Waves"
+```mermaid
+flowchart TD
+    A["POST /api/plays"] --> B{"Valid fields?"}
+    B -- No --> C["400 Bad Request"]
+    B -- Yes --> D["Kafka plays topic"]
+    D --> E["202 with partition and offset"]
+    D --> F["Consumer"]
+    F --> G{"Play ID for this song"}
+    G -- New --> H["Commit play, listener and totals in PostgreSQL"]
+    G -- Retry --> I["Keep counts unchanged"]
+    G -- Conflict --> J["Kafka rejection topic"]
+    H --> K["Evict cached totals"]
+    I --> K
+    L["GET /api/stats"] --> M{"Redis hit?"}
+    M -- Yes --> N["Return counts"]
+    M -- No --> O["Read PostgreSQL and fill cache"]
+    O --> N
 ```
 
-## Run the tests
+- **Ordering.** [StackPlays](src/main/java/io/github/soul999cpu/pulsestream/StackPlays.java) keys messages by song name. Messages for the same title use the same partition. A 202 receipt confirms Kafka accepted a message. Counting happens asynchronously.
+- **Idempotency.** [PlayLedger](src/main/java/io/github/soul999cpu/pulsestream/PlayLedger.java) writes the play, listener membership and counters in one transaction. The [primary keys](src/main/resources/schema.sql) enforce one play per `(song_name, play_id)` and one listener per `(song_name, listener_id)`. A replay after a database commit leaves the counts unchanged.
+- **Recovery.** The consumer commits offsets in batches. Database failures trigger retries. A malformed Kafka record or conflicting listener goes to `pulsestream.rejected.v1`. The consumer waits for the rejection acknowledgement before moving past it. Rejections carry the source topic, partition and offset so duplicate reports can be identified.
+- **Cache consistency.** [StatsCache](src/main/java/io/github/soul999cpu/pulsestream/StatsCache.java) reads through to PostgreSQL on a cache miss or Redis error. A committed play evicts cached totals. A concurrent read or missed eviction can leave an older snapshot until its two-second TTL expires. Consumer lag can delay fresh counts further.
 
-The `clean verify` command builds the JAR and runs the JUnit 5 suite. During development, run just the tests with `.\mvnw.cmd test` in PowerShell or `./mvnw test` on macOS and Linux.
+## HTTP API
 
-- [PlayEventTest](src/test/java/io/github/soul999cpu/pulsestream/PlayEventTest.java) checks each field with null, empty and whitespace-only values.
-- [PulseStreamTest](src/test/java/io/github/soul999cpu/pulsestream/PulseStreamTest.java) checks retries, repeat plays, independent song counts and recovery after rejected input.
+All three event fields must be nonblank, case-sensitive strings of at most 160 UTF-16 code units without NUL. A new listen needs a new `playId`. Keep the same ID if a request times out.
 
-The tests read counts through `statsFor(songName)`. It returns an immutable [SongStats](src/main/java/io/github/soul999cpu/pulsestream/SongStats.java) snapshot for a known song and an empty `Optional` for an unseen one.
+| Request | Session demo | Kafka stack |
+| --- | --- | --- |
+| `POST /api/plays` | 200 with `counted` or `duplicate` | 202 with `queued`, partition and offset |
+| Same song and play ID with a different listener | 409 conflict | 202, then a rejection on Kafka |
+| `GET /api/stats?songName=Waves` | Counts for the current session | Shared, eventually consistent counts |
+| `GET /api/health` | App is up, mode `demo` | App is up, mode `stack` |
 
-## Play events and retries
+Malformed requests return 400. Unknown songs return 404. A demo session over its limit returns 429. An unavailable broker or data store can return 503. The health endpoint checks application liveness. The integration test checks the whole pipeline.
 
-[PlayEvent](src/main/java/io/github/soul999cpu/pulsestream/PlayEvent.java) is an immutable Java record. It groups the song title, play ID and listener ID in one message.
+**PowerShell example** — run these commands in a second terminal. The web session keeps the same cookie across requests.
 
-```java
-PulseStream stream = new PulseStream();
-PlayEvent event = new PlayEvent("Waves", "e7", "alex");
-stream.processPlay(event);
+```powershell
+$api = "http://localhost:8080/api"
+$play = @{ songName = "Waves"; playId = "e7"; listenerId = "alex" } | ConvertTo-Json
+Invoke-RestMethod "$api/plays" -Method Post -Body $play -ContentType "application/json" -SessionVariable session
+Invoke-RestMethod "$api/plays" -Method Post -Body $play -ContentType "application/json" -WebSession $session
+Invoke-RestMethod "$api/stats?songName=Waves" -WebSession $session
 ```
 
-Alex plays *Waves* twice, with IDs `e6` and `e7`. The demo delivers `e7` a second time to simulate a retry. To compare a retry with a new play, replace the final call under the retry comment with one of these calls, then recompile and run.
+A fresh session returns one play and one listener. In stack mode, repeat the GET if the consumer is still catching up.
 
-| Final call | What happened | Waves plays | Waves listeners |
-| --- | --- | ---: | ---: |
-| `stream.processPlay(event7);` | The app retries Alex's second play | 2 | 1 |
-| `stream.processPlay("Waves", "e8", "alex");` | Alex plays the song again | 3 | 1 |
-| `stream.processPlay("Waves", "e8", "maya");` | Maya plays the song for the first time | 3 | 2 |
+## Verification
 
-The first case demonstrates idempotency within one run. Replaying the same event leaves both counts unchanged.
+[GitHub Actions](.github/workflows/verify.yml) runs the Java tests, builds the Docker image, starts all four services and checks the HTTP results and Kafka rejection topic. Successful pushes to `main` publish a downloadable JAR under the workflow run's artifacts.
 
-## Validation
+| Check | Command from the repository root |
+| --- | --- |
+| Unit and Spring MVC tests | `./mvnw test` or `.\mvnw.cmd test` |
+| End-to-end check against a running stack | `python3 scripts/verify.py` |
+| Burst test with 100 extra deliveries | `python3 scripts/verify.py --events 1000 --workers 8` |
+| Inspect a rejection after the end-to-end check | `docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic pulsestream.rejected.v1 --from-beginning --max-messages 1` |
 
-Both forms of `processPlay` validate the event before creating a song counter. A missing event or a null, empty or whitespace-only field raises `IllegalArgumentException`. Valid titles and IDs are case-sensitive.
+Use `py` for Python on Windows. The [benchmark notes](docs/benchmark.md) include the workload, measurements and the trade-off between per-record and batch commits.
 
-Within a song, the first delivery binds a play ID to a listener. If another message pairs `Waves` and `e7` with `maya` after Alex's play, PulseStream rejects the conflict with `IllegalArgumentException`. The original play remains associated with Alex and both counts stay intact. A caller can catch the exception and continue with the next event.
+## Scope and limitations
 
-## How it works
-
-[PulseStream](src/main/java/io/github/soul999cpu/pulsestream/PulseStream.java) uses a `HashMap` to look up a counter by song title. The first play creates a counter. Later events for that title reuse it, even when plays for other songs arrive in between.
-
-[SongCounter](src/main/java/io/github/soul999cpu/pulsestream/SongCounter.java) maps each play ID to its original listener with `putIfAbsent`. The map size gives the play count. A `HashSet` holds distinct listener IDs, so a repeat play from an existing listener increases only the play count.
-
-## Design trade-offs
-
-- **Identity.** Play IDs are scoped to a song title. Two tracks with the same title share a counter. A stable track ID would distinguish them.
-- **Memory.** Exact counts require keeping every distinct play ID and listener ID for each song. Memory use grows with the number of distinct IDs.
-- **Recovery.** One Java process handles the sample events in memory. Restarting the demo rebuilds the counts from the sample input. A live service would need a way to recover its state after a restart.
+This is a single-broker development deployment. Compose exposes only the app on loopback. It uses local database credentials and has no user authentication. A public multi-user service would need access controls, managed secrets, rate limits and replicated infrastructure. Titles currently identify songs, so different recordings with identical titles share a counter. Exact retry detection retains every play ID, which makes storage grow over time.
