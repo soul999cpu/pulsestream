@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>PulseStream · Play event lab</title>
+  <link rel="icon" type="image/svg+xml" href="/pulse.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/lab.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/pulse.svg" alt="" width="36" height="36">PulseStream</div>
+    <div class="links">
+      <span id="mode">Connecting</span>
+      <a href="https://github.com/soul999cpu/pulsestream" target="_blank" rel="noopener">
+        GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+      </a>
+    </div>
+  </header>
+  <main>
+    <h1>One play, two deliveries<span>.</span></h1>
+    <p class="intro">Send a play, then retry it with the same ID. Watch what happens to the counts.</p>
+    <div class="lab">
+      <section class="deck" aria-label="Event controls">
+        <div class="cover">
+          <svg viewBox="0 0 480 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="sky" x2="0" y2="1">
+                <stop stop-color="#ff6038"/><stop offset="1" stop-color="#ffba65"/>
+              </linearGradient>
+              <filter id="grain">
+                <feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/>
+              </filter>
+            </defs>
+            <rect width="480" height="200" fill="url(#sky)"/>
+            <circle cx="345" cy="91" r="66" fill="#ffe6ae"/>
+            <g id="lines"></g>
+            <rect width="480" height="200" filter="url(#grain)" opacity=".16"/>
+          </svg>
+          <div class="track"><small>Sample track</small><h2>Waves</h2></div>
+        </div>
+        <div class="panel">
+          <fieldset>
+            <legend>Listener</legend>
+            <div class="options">
+              <label><input type="radio" name="listener" value="alex" checked><span>Alex</span></label>
+              <label><input type="radio" name="listener" value="maya"><span>Maya</span></label>
+              <label><input type="radio" name="listener" value="chris"><span>Chris</span></label>
+            </div>
+          </fieldset>
+          <div class="actions">
+            <button id="send" disabled>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5 3 17 10 5 17Z"/></svg>
+              Send play
+            </button>
+            <button id="retry" disabled>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v5h5M4 8a6.5 6.5 0 1 1 .6 6"/></svg>
+              Retry last
+            </button>
+          </div>
+          <p id="hint" role="status">Connecting to PulseStream…</p>
+        </div>
+      </section>
+      <section class="readout" aria-label="Song counts and event history">
+        <div class="counters" aria-live="polite">
+          <div><h2>Total plays</h2><strong id="plays">–</strong></div>
+          <div><h2>Unique listeners</h2><strong id="listeners">–</strong></div>
+        </div>
+        <div class="log-head">
+          <h2>Recent deliveries</h2>
+          <button id="refresh" disabled>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 3v5h-5M17 8a7 7 0 1 0-.6 6"/></svg>
+            Refresh
+          </button>
+        </div>
+        <table>
+          <thead><tr><th>Play ID</th><th>Listener</th><th>Result</th></tr></thead>
+          <tbody id="events"></tbody>
+        </table>
+        <div id="empty">
+          <svg viewBox="0 0 100 40" aria-hidden="true">
+            <path d="M3 20h16m62 0h16M26 17v6m8-13v20m8-24v28m8-20v12m8-24v36m8-28v20m8-13v6"/>
+          </svg>
+          Your first delivery will appear here.
+        </div>
+      </section>
+    </div>
+    <footer>
+      <span id="scope">This lab sends sample events. It does not play audio.</span>
+      <a href="/api/health" target="_blank" rel="noopener">API health <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+    </footer>
+    <noscript>Enable JavaScript to send sample events from this page.</noscript>
+  </main>
+</body>
+</html>
