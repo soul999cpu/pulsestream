@@ -1,3 +1,3 @@
 package io.github.soul999cpu.pulsestream;
 
-public record SongStats(int totalPlays, int uniqueListeners) {}
+public record SongStats(long totalPlays, long uniqueListeners) {}

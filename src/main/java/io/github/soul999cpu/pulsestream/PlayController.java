@@ -3,6 +3,7 @@ package io.github.soul999cpu.pulsestream;
 import java.util.Map;
 
 import org.springframework.core.env.Environment;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -54,6 +55,13 @@ class PlayController {
     ResponseEntity<Map<String, String>> invalid(IllegalArgumentException ex) {
         HttpStatus status = ex instanceof PlayConflict ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
         return ResponseEntity.status(status).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler({DataAccessException.class, org.springframework.kafka.KafkaException.class,
+            org.apache.kafka.common.KafkaException.class})
+    ResponseEntity<Map<String, String>> dependencyUnavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "Service temporarily unavailable. Retry using the same playId."));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
