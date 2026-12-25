@@ -19,7 +19,7 @@ public class SongCounter {
         recordPlay(new PlayEvent(songName, playId, listenerId));
     }
 
-    void recordPlay(PlayEvent event) {
+    boolean recordPlay(PlayEvent event) {
         if (!songName.equals(event.songName())) {
             throw new IllegalArgumentException("The play belongs to a different song");
         }
@@ -27,9 +27,12 @@ public class SongCounter {
         String originalListener = listenerByPlayId.putIfAbsent(event.playId(), event.listenerId());
         if (originalListener == null) {
             listenerIds.add(event.listenerId());
-        } else if (!originalListener.equals(event.listenerId())) {
-            throw new IllegalArgumentException("This playId already belongs to another listener for this song");
+            return true;
         }
+        if (!originalListener.equals(event.listenerId())) {
+            throw new PlayConflict();
+        }
+        return false;
     }
 
     SongStats stats() {

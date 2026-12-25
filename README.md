@@ -30,6 +30,15 @@ The demo delivers eight messages for seven distinct plays. The output lists the 
 | Sunrise | 1 | 1 |
 | Waves | 2 | 1 |
 
+## Try the HTTP API
+
+Run `java -jar target/pulsestream.jar --serve` to start Spring Boot on port 8080. The default demo stores up to 500 deliveries per browser session, which expires after 15 minutes of inactivity. Use the same session cookie when reading statistics.
+
+```sh
+curl -c cookies.txt -H "Content-Type: application/json" -d '{"songName":"Waves","playId":"e7","listenerId":"alex"}' http://localhost:8080/api/plays
+curl -b cookies.txt "http://localhost:8080/api/stats?songName=Waves"
+```
+
 ## Run the tests
 
 The `clean verify` command builds the JAR and runs the JUnit 5 suite. During development, run just the tests with `.\mvnw.cmd test` in PowerShell or `./mvnw test` on macOS and Linux.

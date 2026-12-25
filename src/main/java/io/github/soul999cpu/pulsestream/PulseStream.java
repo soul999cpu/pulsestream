@@ -8,12 +8,16 @@ public class PulseStream {
     private final Map<String, SongCounter> songs = new HashMap<>();
 
     public void processPlay(PlayEvent event) {
+        record(event);
+    }
+
+    boolean record(PlayEvent event) {
         if (event == null) {
             throw new IllegalArgumentException("A play event is required");
         }
 
         SongCounter counter = songs.computeIfAbsent(event.songName(), SongCounter::new);
-        counter.recordPlay(event);
+        return counter.recordPlay(event);
     }
 
     public void processPlay(String songName, String playId, String listenerId) {
