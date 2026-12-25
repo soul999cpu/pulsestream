@@ -1,10 +1,8 @@
-FROM eclipse-temurin:17-jdk-jammy AS build
+FROM maven:3.9.9-eclipse-temurin-17 AS build
 WORKDIR /build
-COPY .mvn/ .mvn/
-COPY --chmod=755 mvnw ./mvnw
 COPY pom.xml .
 COPY src/ src/
-RUN ./mvnw -B -ntp clean verify
+RUN mvn -B -ntp clean verify
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
